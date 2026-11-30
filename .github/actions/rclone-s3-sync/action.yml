@@ -45,8 +45,21 @@ runs:
           *) echo "::error::Invalid S3_PROVIDER '${S3_PROVIDER}'. Must be gcs-oidc"; exit 1 ;;
         esac
 
+    # Any rclone already on PATH is reused regardless of version
+    - name: Detect existing rclone
+      id: rclone
+      shell: bash
+      run: |
+        if command -v rclone > /dev/null; then
+          echo "Using existing rclone: $(command -v rclone)"
+          echo "installed=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "installed=false" >> "${GITHUB_OUTPUT}"
+        fi
+
     - name: Detect architecture
       id: arch
+      if: ${{ steps.rclone.outputs.installed != 'true' }}
       shell: bash
       env:
         # renovate: datasource=github-releases depName=rclone/rclone
@@ -64,9 +77,24 @@ runs:
 
     - name: Install dependencies
       shell: bash
+      env:
+        RCLONE_INSTALLED: ${{ steps.rclone.outputs.installed }}
       run: |
-        sudo apt-get update || echo "::warning::apt-get update failed; installing from the existing package index"
-        sudo apt-get install -y curl unzip jq gnupg
+        # curl, unzip and gnupg are only needed to install rclone
+        pkgs=(jq)
+        if [ "${RCLONE_INSTALLED}" != "true" ]; then
+          pkgs+=(curl unzip gnupg)
+        fi
+        missing=()
+        for pkg in "${pkgs[@]}"; do
+          dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null | grep -qx installed || missing+=("$pkg")
+        done
+        if [ "${#missing[@]}" -eq 0 ]; then
+          echo "Already installed: ${pkgs[*]}"
+        else
+          sudo apt-get update || echo "::warning::apt-get update failed; installing from the existing package index"
+          sudo apt-get install -y "${missing[@]}"
+        fi
 
     # Direct Workload Identity Federation without a third-party action (callers' Actions
     # policies may not allow one): an external_account credential that exchanges the job's
@@ -102,6 +130,7 @@ runs:
     # The release's SHA256SUMS is clearsigned with rclone's release key; trusting only that
     # fingerprint keeps the integrity check without per-version checksums to maintain.
     - name: Download rclone
+      if: ${{ steps.rclone.outputs.installed != 'true' }}
       shell: bash
       env:
         RCLONE_KEY_FINGERPRINT: FBF737ECE9F8AB18604BD2AC93935E02FF3B54FA
@@ -120,10 +149,12 @@ runs:
         rm -rf "${GNUPGHOME}" rclone-SHA256SUMS rclone-SHA256SUMS.asc
 
     - name: Extract rclone
+      if: ${{ steps.rclone.outputs.installed != 'true' }}
       shell: bash
       run: unzip -o rclone-${{ steps.arch.outputs.version }}-linux-${{ steps.arch.outputs.arch }}.zip
 
     - name: Install rclone binary
+      if: ${{ steps.rclone.outputs.installed != 'true' }}
       shell: bash
       run: |
         cd rclone-*-linux-${{ steps.arch.outputs.arch }} || exit 1
@@ -136,6 +167,7 @@ runs:
       run: rclone version
 
     - name: Cleanup installation files
+      if: ${{ steps.rclone.outputs.installed != 'true' }}
       shell: bash
       run: rm -rf rclone-*-linux-${{ steps.arch.outputs.arch }}*
 
