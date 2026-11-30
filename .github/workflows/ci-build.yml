@@ -183,10 +183,10 @@ jobs:
       contents: read
     outputs:
       IMAGE_TAG: ${{ steps.build.outputs.IMAGE_TAG }}
-      IMAGE_MATRIX: ${{ fromJson(steps.out.outputs.result).image }}
+      IMAGE_MATRIX: ${{ steps.build.outputs.IMAGE_TAG }}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         ref: ${{ inputs.REF || github.ref }}
         fetch-depth: 0
@@ -204,7 +204,7 @@ jobs:
         sudo apt update || echo "::warning::apt update failed; installing from the existing package index"
         sudo apt install -y git
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       name: Checkout private submoules recursively
       id: private
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == true }}
@@ -214,7 +214,7 @@ jobs:
         token: ${{ secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
         submodules: 'recursive'
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       name: Checkout public submoules recursively
       id: public
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == false }}
@@ -228,7 +228,7 @@ jobs:
     - run: git show -s --oneline --no-abbrev-commit >> ${{inputs.REVISION_PATH}}/REVISION
 
     - name: Checkout actions
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         repository: signalwire/actions-template
         ref: main
@@ -293,14 +293,6 @@ jobs:
           ${{ inputs.BUILD_ARGS }}
         # GCLOUD_ACCESS_TOKEN: ${{ steps.gcloud_auth.outputs.GCLOUD_TOKEN }}    
     
-    - uses: cloudposse/github-action-matrix-outputs-write@main
-      id: out
-      with:
-        matrix-step-name: buildimg
-        matrix-key: ${{ inputs.PROJECT_NAME }}
-        outputs: |-
-          image: ${{ steps.build.outputs.IMAGE_TAG }}
-          
     # Disabled due performance issues
     # - uses: ./actions/.github/actions/trivy
     #   name: Container Scan
