@@ -28,8 +28,8 @@ runs:
   steps:
     - name: Install dependencies
       run: |
-        sudo apt update || echo "::warning::apt update failed; installing from the existing package index"
-        sudo apt install curl jq -yq
+        sudo apt-get update || echo "::warning::apt-get update failed; installing from the existing package index"
+        sudo apt-get install -yq curl jq
       shell: bash
     - name: Deploy to Swarm
       id: deploy
