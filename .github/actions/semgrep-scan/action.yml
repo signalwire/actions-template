@@ -5,7 +5,7 @@ inputs:
   CONFIG:
     required: false
     default: 'p/owasp-top-ten'
-    description: 'Semgrep config/ruleset to scan with (e.g. a p/ registry ruleset or a local path).'
+    description: 'Space-separated Semgrep configs to scan with (p/ registry rulesets or local paths), e.g. "p/owasp-top-ten p/c".'
   VERSION:
     required: false
     default: ''
@@ -22,4 +22,9 @@ runs:
 
     - name: Run Semgrep
       shell: bash
-      run: semgrep scan --config "${{ inputs.CONFIG }}" --error .
+      env:
+        CONFIG: ${{ inputs.CONFIG }}
+      run: |
+        args=()
+        for c in $CONFIG; do args+=(--config "$c"); done
+        semgrep scan "${args[@]}" --error .

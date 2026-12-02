@@ -1,8 +1,9 @@
 name: Trivy Filesystem Scan
 description: >-
-  Scan the filesystem for dependency and IaC vulnerabilities with Trivy as a CI
-  gate. Distinct from the trivy/ action, which scans a built container image
-  and files a GitHub issue rather than failing the job.
+  Scan the filesystem for dependency vulnerabilities and committed secrets with
+  Trivy as a CI gate (Trivy's default fs scanners; IaC misconfig is not
+  enabled). Distinct from the trivy/ action, which scans a built container
+  image and files a GitHub issue rather than failing the job.
 
 inputs:
   SCAN_REF:

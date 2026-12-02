@@ -58,6 +58,11 @@ on:
         type: boolean
         default: false
         description: 'Whether to run Semgrep SAST as a parallel gating job.'
+      SEMGREP_CONFIG:
+        required: false
+        type: string
+        default: 'p/owasp-top-ten'
+        description: 'Space-separated Semgrep rulesets. p/owasp-top-ten has almost no C/C++ rules; add p/c for those repos.'
       RUN_TRUFFLEHOG:
         required: false
         type: boolean
@@ -72,7 +77,7 @@ on:
         required: false
         type: boolean
         default: false
-        description: 'Whether to run a Trivy filesystem (dependency + IaC) scan as a parallel gating job.'
+        description: 'Whether to run a Trivy filesystem (dependency vulnerabilities + secrets) scan as a parallel gating job.'
       TEST_DEPENDENCIES:
         required: false
         type: boolean
@@ -365,6 +370,8 @@ jobs:
           path: actions
 
       - uses: ./actions/.github/actions/semgrep-scan
+        with:
+          CONFIG: ${{ inputs.SEMGREP_CONFIG }}
 
   security-trufflehog:
     name: TruffleHog secret scanning
