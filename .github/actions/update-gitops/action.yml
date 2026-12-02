@@ -48,7 +48,7 @@ runs:
       shell: bash
 
     - name: Checkout GitOps repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         repository: ${{ inputs.GITOPS_REPOSITORY }}
         token: ${{ inputs.GH_TOKEN || env.GITOPS_PAT || github.token }}
