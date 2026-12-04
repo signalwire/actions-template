@@ -238,9 +238,12 @@ on:
         required: false
         description: 'Teleport token.'
     outputs:
-      IMAGE_TAG: 
+      IMAGE_TAG:
         value: ${{ jobs.BUILD.outputs.IMAGE_TAG }}
         description: Container image tag from docker build
+
+permissions:
+  contents: read
 
 jobs:
 

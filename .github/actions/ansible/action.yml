@@ -56,7 +56,7 @@ runs:
 
     - name: "Run ${{ inputs.RESOURCE_TYPE}} for ${{ inputs.RESOURCE_NAME}}"
       id: awx_job
-      uses: fitbeard/action-trigger-awx@v24.6.1
+      uses: fitbeard/action-trigger-awx@90fd999d92ac20880353f199755b282a94aeba26 # v24.6.1
       with:
         controller_host: ${{ env.AWX_HOST }}
         controller_oauth_token: ${{ env.AWX_OAUTH_TOKEN }}
@@ -76,15 +76,20 @@ runs:
     - name: "Validate AWX Job Status"
       if: always()
       shell: bash
+      env:
+        AWX_JOB_OUTCOME: ${{ steps.awx_job.outcome }}
+        AWX_JOB_ID: ${{ steps.awx_job.outputs.job_id }}
+        AWX_HOST: ${{ env.AWX_HOST }}
+        AWX_OAUTH_TOKEN: ${{ env.AWX_OAUTH_TOKEN }}
       run: |
         # First check if the AWX action step itself failed
-        if [[ "${{ steps.awx_job.outcome }}" != "success" ]]; then
+        if [[ "$AWX_JOB_OUTCOME" != "success" ]]; then
           echo "::error::AWX action step failed or was cancelled"
           exit 1
         fi
 
         # Now check the actual AWX job status using the job ID
-        JOB_ID="${{ steps.awx_job.outputs.job_id }}"
+        JOB_ID="$AWX_JOB_ID"
 
         if [[ -z "$JOB_ID" ]]; then
           echo "::error::No job ID returned from AWX"
@@ -94,8 +99,8 @@ runs:
         echo "Checking status of AWX job $JOB_ID"
 
         # Query AWX API for job status
-        RESPONSE=$(curl -s -k -H "Authorization: Bearer ${{ env.AWX_OAUTH_TOKEN }}" \
-          "${{ env.AWX_HOST }}/api/v2/jobs/$JOB_ID/")
+        RESPONSE=$(curl -s -k -H "Authorization: Bearer $AWX_OAUTH_TOKEN" \
+          "$AWX_HOST/api/v2/jobs/$JOB_ID/")
 
         STATUS=$(echo "$RESPONSE" | grep -o '"status":"[^"]*"' | cut -d'"' -f4)
         FAILED=$(echo "$RESPONSE" | grep -o '"failed":[^,}]*' | cut -d':' -f2)

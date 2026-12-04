@@ -8,3 +8,6 @@ updates:
     schedule:
       # Check for updates to GitHub Actions every week
       interval: "weekly"
+    cooldown:
+      # Wait a few days after release before Dependabot opens a bump PR
+      default-days: 3

@@ -25,9 +25,11 @@ runs:
     - name: Encode '${{ inputs.META_REPO_BRANCH }}' and write to ENV
       id: encode-meta-repo-branch
       shell: bash
+      env:
+        META_REPO_BRANCH: ${{ inputs.META_REPO_BRANCH }}
       run: |
-        echo "META_REPO_BRANCH_B64=$(echo -n ${{ inputs.META_REPO_BRANCH }} | base64)" | tee -a "${GITHUB_ENV}"
-        echo "meta-repo-branch-b64=$(echo -n ${{ inputs.META_REPO_BRANCH }} | base64)" | tee -a "${GITHUB_OUTPUT}"
+        echo "META_REPO_BRANCH_B64=$(echo -n "$META_REPO_BRANCH" | base64)" | tee -a "${GITHUB_ENV}"
+        echo "meta-repo-branch-b64=$(echo -n "$META_REPO_BRANCH" | base64)" | tee -a "${GITHUB_OUTPUT}"
 
     - name: Checkout metadata repo (${{ inputs.META_REPO_BRANCH }})
       uses: actions/checkout@v4
@@ -37,13 +39,18 @@ runs:
         token: ${{ env.GH_BOT_DEPLOY_TOKEN || github.token }}
         path: ${{ steps.encode-meta-repo-branch.outputs.meta-repo-branch-b64 }}
         clean: true
+        persist-credentials: false
 
     - name: Push data to metadata repo (${{ inputs.META_REPO_BRANCH }})
       shell: bash
       working-directory: ${{ steps.encode-meta-repo-branch.outputs.meta-repo-branch-b64 }}
+      env:
+        META_REPO: ${{ inputs.META_REPO }}
+        GH_TOKEN: ${{ env.GH_BOT_DEPLOY_TOKEN || github.token }}
       run: |
         git config user.email "github-actions@github.com" || exit 1
         git config user.name "GitHub Actions" || exit 1
+        git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${META_REPO}.git" || exit 1
 
         git fetch --all
 

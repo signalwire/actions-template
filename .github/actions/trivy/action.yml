@@ -26,9 +26,13 @@ runs:
   - name: Load plan file
     id: readCritical
     if: steps.scanCritical.outcome != 'success'
-    uses: juliangruber/read-file-action@v1
-    with:
-      path: container_scan.txt 
+    shell: bash
+    run: |
+      {
+        echo 'content<<EOF'
+        cat container_scan.txt
+        echo EOF
+      } >> "$GITHUB_OUTPUT"
 
   - name: Create Issue on container scan
     uses: dacbd/create-issue-action@v2
@@ -69,9 +73,13 @@ runs:
   - name: Load plan file
     id: readHigh
     if: steps.scanHigh.outcome != 'success'
-    uses: juliangruber/read-file-action@v1
-    with:
-      path: container_scan_high.txt 
+    shell: bash
+    run: |
+      {
+        echo 'content<<EOF'
+        cat container_scan_high.txt
+        echo EOF
+      } >> "$GITHUB_OUTPUT"
   
   - name: Create comment on HIGH vulnerabilities
     uses: peter-evans/create-or-update-comment@v4
