@@ -56,7 +56,7 @@ runs:
 
     - name: "Run ${{ inputs.RESOURCE_TYPE}} for ${{ inputs.RESOURCE_NAME}}"
       id: awx_job
-      uses: fitbeard/action-trigger-awx@90fd999d92ac20880353f199755b282a94aeba26 # v24.6.1
+      uses: fitbeard/action-trigger-awx@e3d47256fc5426111ee666cbfebebb38dd2b8826 # v24.6.3
       with:
         controller_host: ${{ env.AWX_HOST }}
         controller_oauth_token: ${{ env.AWX_OAUTH_TOKEN }}
