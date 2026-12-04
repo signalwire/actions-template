@@ -249,6 +249,12 @@ jobs:
 
   CHECK:
     name: CI
+    # The test actions post pull request comments and reviews (RSpec report,
+    # reviewdog) and create check runs (dorny/test-reporter).
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
     uses: signalwire/actions-template/.github/workflows/ci-check.yml@main
     with:
       ENVIRONMENT: ${{ inputs.ENVIRONMENT }}
