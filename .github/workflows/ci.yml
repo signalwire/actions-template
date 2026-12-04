@@ -294,6 +294,11 @@ jobs:
   BUILD:
     name: BUILD
     needs: CHECK
+    # ci-build.yml's build job requests id-token: write; a called workflow cannot
+    # be granted more than its caller job allows, or the run fails at startup.
+    permissions:
+      contents: read
+      id-token: write
     uses: signalwire/actions-template/.github/workflows/ci-build.yml@main
     with:
       ENVIRONMENT: ${{ inputs.ENVIRONMENT }}
