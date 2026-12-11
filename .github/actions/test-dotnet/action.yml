@@ -41,9 +41,24 @@ runs:
     - name: test docker-compose
       run: docker ps
       shell: bash
-    
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/packages.lock.json', '**/Directory.Packages.props', '**/[Nn]u[Gg]et.[Cc]onfig') }}
+        restore-keys: ${{ runner.os }}-nuget-
+
+    # With tests, build once the way the tests compile (Debug, LOCALTESTING) and run them with --no-build;
+    # a Release build here would be compiled a second time by dotnet test.
     - name: Build
       run: dotnet build --configuration Release
+      if: inputs.RUN_TESTS == 'false'
+      shell: bash
+
+    - name: Build for tests
+      run: dotnet build -p:DefineConstants=LOCALTESTING
+      if: inputs.RUN_TESTS != 'false'
       shell: bash
     
     - name: Load .env file
@@ -53,7 +68,7 @@ runs:
         load-mode: skip
 
     - name: Test
-      run: dotnet test --logger "trx;LogFileName=test-results.trx" --verbosity minimal -p:DefineConstants=LOCALTESTING ${{ inputs.DOTNET_TEST_ARGS }} || true
+      run: dotnet test --no-build --logger "trx;LogFileName=test-results.trx" --verbosity minimal ${{ inputs.DOTNET_TEST_ARGS }} || true
       if: inputs.RUN_TESTS != 'false'
       shell: bash
 
