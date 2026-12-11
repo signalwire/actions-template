@@ -2,14 +2,8 @@
 
 name: Helm local chart
 
-# Controls when the workflow will run
+# Reusable only: it needs the caller's inputs and KUBECONFIG secret
 on:
-  # Triggers the workflow on push or pull request events but only for the main branch
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-
   workflow_call:
     inputs:
       APP_NAME:
