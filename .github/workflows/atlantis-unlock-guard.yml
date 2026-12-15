@@ -1,0 +1,31 @@
+name: Atlantis unlock guard
+
+# Caller: on issue_comment (created), permissions pull-requests: write + statuses: read.
+on:
+  workflow_call:
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask for a review when an applied PR gets unlocked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          head -n1 <<<"$BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+unlock([[:space:]]|$)' || exit 0
+          sha=$(gh pr view "$PR" -R "$REPO" --json headRefOid -q .headRefOid)
+          # Status history, not the combined status: unlock can race the run.
+          applied=$(gh api --paginate "repos/$REPO/commits/$sha/statuses" \
+            --jq '.[] | select((.context | startswith("atlantis/apply")) and .state == "success") | .context')
+          [ -n "$applied" ] || exit 0
+          if [ "$COMMENTER" = "$AUTHOR" ]; then
+            ask="Please get an approving review and merge this PR instead."
+          else
+            ask="Please review and approve this PR so it can merge instead."
+          fi
+          gh pr comment "$PR" -R "$REPO" --body "@$COMMENTER apply already ran on this PR, so unlocking leaves \`main\` behind the live state and the next plan on these projects will try to revert it. $ask"
