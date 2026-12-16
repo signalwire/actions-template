@@ -89,6 +89,7 @@ runs:
       with:
         version: latest
         endpoint: builders
+        driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Docker meta
       id: meta
