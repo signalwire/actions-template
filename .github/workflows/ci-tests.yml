@@ -69,7 +69,7 @@ jobs:
     environment: ${{ inputs.ENVIRONMENT }}
     name: Cypress
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -88,7 +88,7 @@ jobs:
         private-key: ${{ secrets.CI_READ_APP_KEY }}
         owner: signalwire
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       name: Checkout private submoules recursively
       id: private
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == true }}
@@ -97,7 +97,7 @@ jobs:
         token: ${{ steps.ci_read.outputs.token || secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
         submodules: 'recursive'
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       name: Checkout public submoules recursively
       id: public
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == false }}
