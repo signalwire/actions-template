@@ -221,6 +221,8 @@ on:
         required: false
       GH_BOT_DEPLOY_KEY:
         required: false
+      CI_READ_APP_KEY:
+        required: false
       CONTRIBSYS_CREDENTIALS:
         required: false
         description: Contribsys credentials used for ruby gems
@@ -294,6 +296,7 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
       GH_BOT_DEPLOY_KEY: ${{ secrets.GH_BOT_DEPLOY_KEY }}
+      CI_READ_APP_KEY: ${{ secrets.CI_READ_APP_KEY }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
       TELEPORT_TOKEN: ${{ secrets.TELEPORT_TOKEN }}
 
@@ -332,6 +335,7 @@ jobs:
       ENABLE_DOCKER_BUILD_CACHE: ${{ inputs.ENABLE_DOCKER_BUILD_CACHE }}
     secrets:
       GH_BOT_DEPLOY_KEY: ${{ secrets.GH_BOT_DEPLOY_KEY }}
+      CI_READ_APP_KEY: ${{ secrets.CI_READ_APP_KEY }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
       DOCKER_SECRETS: ${{ secrets.DOCKER_SECRETS }}
