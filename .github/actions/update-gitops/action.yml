@@ -47,11 +47,21 @@ runs:
         fi
       shell: bash
 
+    # GITOPS_PAT_STAGING / GITOPS_PAT_PROD hold the private keys of the sw-gitops-staging / sw-gitops-prod Apps.
+    - name: GitOps App token
+      id: app_token
+      if: startsWith(inputs.GH_TOKEN || env.GITOPS_PAT, '-----BEGIN')
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ endsWith(inputs.GITOPS_REPOSITORY, '-prod') && 'Iv23li81SoAQsbjuU0YW' || 'Iv23liMpw3nQzfBTl4pP' }}
+        private-key: ${{ inputs.GH_TOKEN || env.GITOPS_PAT }}
+        owner: signalwire
+
     - name: Checkout GitOps repo
       uses: actions/checkout@v7
       with:
         repository: ${{ inputs.GITOPS_REPOSITORY }}
-        token: ${{ inputs.GH_TOKEN || env.GITOPS_PAT || github.token }}
+        token: ${{ steps.app_token.outputs.token || inputs.GH_TOKEN || env.GITOPS_PAT || github.token }}
         ref: ${{ github.head_ref }}
         path: gitops
 
@@ -138,7 +148,7 @@ runs:
       if: inputs.CREATE_PR == 'true'
       working-directory: gitops
       env:
-        GH_TOKEN: ${{ inputs.GH_TOKEN }}
+        GH_TOKEN: ${{ steps.app_token.outputs.token || inputs.GH_TOKEN }}
       run: |
           git push -u origin "$BRANCH_NAME"
           url=$(gh pr create --title "Update image tag for ${{ inputs.SERVICE_NAME }}" --body "Update image tag for ${{ inputs.SERVICE_NAME }}")
