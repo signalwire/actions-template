@@ -140,6 +140,9 @@ on:
       GH_BOT_DEPLOY_KEY:
         required: false
         description: 'SSH key used to fetch submodules.'
+      CI_READ_APP_KEY:
+        required: false
+        description: 'sw-ci-read App private key, used to fetch private submodules.'
       GH_BOT_DEPLOY_TOKEN:
         required: false
         description: 'Personal access token used to fetch submodules.'
@@ -204,14 +207,24 @@ jobs:
         sudo apt-get update || echo "::warning::apt-get update failed; installing from the existing package index"
         sudo apt-get install -y git
 
+    - name: CI read App token
+      id: ci_read
+      continue-on-error: true
+      if: ${{ inputs.SUBMODULES_RECURSIVE == true && inputs.SUBMODULES_PRIVATE == true }}
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: Iv23liMXBU0JKr2Yxqcj
+        private-key: ${{ secrets.CI_READ_APP_KEY }}
+        owner: signalwire
+
     - uses: actions/checkout@v7
       name: Checkout private submoules recursively
       id: private
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == true }}
       with:
         ref: ${{ inputs.REF || github.ref }}
-        ssh-key: ${{ secrets.GH_BOT_DEPLOY_KEY }}
-        token: ${{ secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
+        ssh-key: ${{ !steps.ci_read.outputs.token && secrets.GH_BOT_DEPLOY_KEY || '' }}
+        token: ${{ steps.ci_read.outputs.token || secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
         submodules: 'recursive'
 
     - uses: actions/checkout@v7

@@ -180,6 +180,9 @@ on:
         required: false
       GH_BOT_DEPLOY_KEY:
         required: false
+      CI_READ_APP_KEY:
+        required: false
+        description: 'sw-ci-read App private key, used to fetch private submodules.'
       PRIVATE_GO_MODULES_TOKEN:
         required: false
         description: 'PAT with read access to GOPRIVATE modules.'
@@ -213,11 +216,22 @@ jobs:
         sudo apt-get update || echo "::warning::apt-get update failed; installing from the existing package index"
         sudo apt-get install -y git
 
+    - name: CI read App token
+      id: ci_read
+      continue-on-error: true
+      if: ${{ inputs.SUBMODULES_RECURSIVE == true }}
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: Iv23liMXBU0JKr2Yxqcj
+        private-key: ${{ secrets.CI_READ_APP_KEY }}
+        owner: signalwire
+
     - uses: actions/checkout@v7
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true }}
       name: Checkout submodules
       with:
-        ssh-key: ${{ secrets.GH_BOT_DEPLOY_KEY }}
+        token: ${{ steps.ci_read.outputs.token || github.token }}
+        ssh-key: ${{ !steps.ci_read.outputs.token && secrets.GH_BOT_DEPLOY_KEY || '' }}
         submodules: 'recursive'
 
     - name: Checkout actions
