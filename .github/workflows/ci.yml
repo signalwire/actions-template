@@ -219,9 +219,6 @@ on:
         required: true
       GPG_PASSPHRASE:
         required: false
-      GH_BOT_DEPLOY_KEY:
-        required: false
-        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       CI_READ_APP_KEY:
         required: false
       CONTRIBSYS_CREDENTIALS:

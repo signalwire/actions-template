@@ -51,15 +51,9 @@ on:
       CYPRESS_ENV: 
         required: false
         description: Cypress inline kv comma-separated env.
-      GH_BOT_DEPLOY_KEY:
-        required: false
-        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       CI_READ_APP_KEY:
         required: false
         description: 'sw-ci-read App private key, used to fetch private submodules.'
-      GH_BOT_DEPLOY_TOKEN:
-        required: false
-        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
 
 jobs:
   

@@ -44,7 +44,7 @@ on:
     secrets:
       GH_BOT_DEPLOY_TOKEN:
         required: false
-        description: 'DEPRECATED fallback: personal access token used to push to the meta repo when the sw-meta-trigger App token is not available (caller workflow without a workload federation policy). Falls back to github.token.'
+        description: 'Personal access token used to push to the meta repo when the caller workflow has no workload federation policy on the sw-meta-trigger App. Falls back to github.token.'
 
 jobs:
   meta-repo-content-push:

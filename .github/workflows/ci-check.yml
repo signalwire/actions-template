@@ -178,9 +178,6 @@ on:
         required: false
       DOCKERHUB_TOKEN:
         required: false
-      GH_BOT_DEPLOY_KEY:
-        required: false
-        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       CI_READ_APP_KEY:
         required: false
         description: 'sw-ci-read App private key, used to fetch private submodules.'
