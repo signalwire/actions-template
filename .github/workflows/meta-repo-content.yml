@@ -44,7 +44,7 @@ on:
     secrets:
       GH_BOT_DEPLOY_TOKEN:
         required: false
-        description: 'Personal access token used to push to the meta repo, falls back to github.token.'
+        description: 'Personal access token used to push to the meta repo when the caller workflow has no workload federation policy on the sw-meta-trigger App. Falls back to github.token.'
 
 jobs:
   meta-repo-content-push:
@@ -66,6 +66,29 @@ jobs:
             .github/actions/meta-repo/action.yml
           sparse-checkout-cone-mode: false
 
+      - name: Split META_REPO
+        id: meta-repo
+        env:
+          META_REPO: ${{ inputs.META_REPO }}
+        run: |
+          echo "owner=${META_REPO%%/*}" | tee -a "$GITHUB_OUTPUT"
+          echo "name=${META_REPO#*/}" | tee -a "$GITHUB_OUTPUT"
+
+      # sw-meta-trigger App token through workload federation (GitHub Actions
+      # OIDC, no private key). It works only for caller workflows with a policy
+      # on the App (one per repository, workflow file and branch, 10 at most).
+      # Any other caller falls back to GH_BOT_DEPLOY_TOKEN.
+      - name: Get sw-meta-trigger token
+        id: app
+        if: ${{ vars.META_TRIGGER_APP_CLIENT_ID != '' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.META_TRIGGER_APP_CLIENT_ID }}
+          owner: ${{ steps.meta-repo.outputs.owner }}
+          repositories: ${{ steps.meta-repo.outputs.name }}
+          permission-contents: write
+
       - name: Push build specific data to meta-repo
         uses: ./actions/.github/actions/meta-repo
         with:
@@ -74,4 +97,4 @@ jobs:
           META_REPO_BRANCH: ${{ inputs.META_REPO_BRANCH }}
           META_REPO_DEFAULT_BRANCH: ${{ inputs.META_REPO_DEFAULT_BRANCH }}
         env:
-          GH_BOT_DEPLOY_TOKEN: ${{ secrets.GH_BOT_DEPLOY_TOKEN }}
+          GH_BOT_DEPLOY_TOKEN: ${{ steps.app.outputs.token || secrets.GH_BOT_DEPLOY_TOKEN }}

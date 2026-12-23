@@ -131,9 +131,6 @@ on:
         required: false
       DOCKER_REGISTRY_PASSWORD:
         required: false
-      # GH_BOT_DEPLOY_TOKEN is DEPRECATED
-      GH_BOT_DEPLOY_TOKEN:
-        required: false
 
 env:
   # Workload Identity provider used to authenticate to GCS
