@@ -53,13 +53,13 @@ on:
         description: Cypress inline kv comma-separated env.
       GH_BOT_DEPLOY_KEY:
         required: false
-        description: 'SSH key used to fetch submodules.'
+        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       CI_READ_APP_KEY:
         required: false
         description: 'sw-ci-read App private key, used to fetch private submodules.'
       GH_BOT_DEPLOY_TOKEN:
         required: false
-        description: 'Personal access token used to fetch submodules.'
+        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
 
 jobs:
   
@@ -93,8 +93,7 @@ jobs:
       id: private
       if: ${{ inputs.SUBMODULES_RECURSIVE  == true && inputs.SUBMODULES_PRIVATE == true }}
       with:
-        ssh-key: ${{ !steps.ci_read.outputs.token && secrets.GH_BOT_DEPLOY_KEY || '' }}
-        token: ${{ steps.ci_read.outputs.token || secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
+        token: ${{ steps.ci_read.outputs.token || github.token }}
         submodules: 'recursive'
 
     - uses: actions/checkout@v4

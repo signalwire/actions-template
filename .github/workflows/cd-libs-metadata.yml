@@ -62,10 +62,10 @@ on:
     secrets:
       GH_BOT_DEPLOY_TOKEN:
         required: false
-        description: 'Personal access token used to fetch submodules.'
+        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       GH_BOT_DEPLOY_KEY:
         required: false
-        description: Key used to clone private repos
+        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
 
 jobs:
   sync:
@@ -82,8 +82,7 @@ jobs:
         with:
           repository: ${{ inputs.TARGET_REPO }}
           ref: ${{ inputs.LIB_NAME }}/${{ inputs.SOURCE_BRANCH }}/${{ inputs.TARGET_OS }}/${{ inputs.TARGET_PLATFORM }}
-          # ssh-key: ${{ secrets.GH_BOT_DEPLOY_KEY }}
-          token: ${{ secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
+          token: ${{ github.token }}
       
       - name: Checkout metadatarepo (${{ inputs.TARGET_REPO_DEFAULT_BRANCH }})
         uses: actions/checkout@v4
@@ -91,8 +90,7 @@ jobs:
         with:
           repository: ${{ inputs.TARGET_REPO }}
           ref: ${{ inputs.TARGET_REPO_DEFAULT_BRANCH }}
-          # ssh-key: ${{ secrets.GH_BOT_DEPLOY_KEY }}
-          token: ${{ secrets.GH_BOT_DEPLOY_TOKEN || github.token }}
+          token: ${{ github.token }}
           clean: true
       
       - name: Create remote

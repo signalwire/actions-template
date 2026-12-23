@@ -180,6 +180,7 @@ on:
         required: false
       GH_BOT_DEPLOY_KEY:
         required: false
+        description: 'DEPRECATED and ignored: SignalWire-Bot credential. Remove it from callers.'
       CI_READ_APP_KEY:
         required: false
         description: 'sw-ci-read App private key, used to fetch private submodules.'
@@ -231,7 +232,6 @@ jobs:
       name: Checkout submodules
       with:
         token: ${{ steps.ci_read.outputs.token || github.token }}
-        ssh-key: ${{ !steps.ci_read.outputs.token && secrets.GH_BOT_DEPLOY_KEY || '' }}
         submodules: 'recursive'
 
     - name: Checkout actions
