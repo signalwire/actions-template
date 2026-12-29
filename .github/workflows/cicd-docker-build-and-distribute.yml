@@ -61,6 +61,11 @@ on:
         type: boolean
         default: false
         description: Upload build artifacts to the R2 bucket for builds (needs UPLOAD_BUILD_ARTIFACTS and id-token write)
+      REPO_TEMPORARY_TOKEN:
+        required: false
+        type: boolean
+        default: false
+        description: Read the package repository with a temporary token from the build service, in place of the REPO_PASSWORD secret (needs id-token write)
       DOCKER_REGISTRY:
         required: false
         type: string
@@ -138,7 +143,8 @@ on:
 env:
   # Workload Identity provider used to authenticate to GCS
   GCS_WORKLOAD_IDENTITY_PROVIDER: projects/560294807735/locations/global/workloadIdentityPools/github/providers/infrastructure-lives
-  # Gives a run temporary R2 credentials, for the folder of that run only, in exchange for its GitHub OIDC token
+  # Gives a run temporary R2 credentials, for the folder of that run only, in exchange for its GitHub OIDC token,
+  # and a temporary token for the package repository in the same way
   R2_BUILD_AUTH_URL: https://build-auth.freeswitch.net
 
 jobs:
@@ -195,6 +201,72 @@ jobs:
           username: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
           password: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
 
+      # The token the build reads the package repository with, in place of the REPO_PASSWORD secret.
+      # The job shows its OIDC token to the build service and gets a token that works for a few
+      # hours. It is asked for in this job, the one that uses it, and masked before any later step
+      # is given it: so it is never in a log, the debug log included. A token that came from
+      # another job would be a job output, which GitHub does not pass on once it is masked.
+      # No token is passed as an argument of a command either: the arguments of a process can be
+      # read by other processes on the runner.
+      - name: Get a token for the package repository
+        id: repo_token
+        if: ${{ inputs.REPO_TEMPORARY_TOKEN }}
+        timeout-minutes: 5
+        shell: bash
+        env:
+          BUILD_AUTH: ${{ env.R2_BUILD_AUTH_URL }}
+        run: |
+          for tool in curl jq; do
+            if ! command -v "${tool}" > /dev/null; then
+              echo "::error::The token for the package repository needs ${tool} on the runner"
+              exit 1
+            fi
+          done
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "::error::GitHub OIDC token unavailable: the job needs permissions: id-token: write, and a pull request from a fork gets none"
+            exit 1
+          fi
+
+          # A token reaches curl on its standard input (-H @-), not among its arguments
+          oidc=$(curl -fsS --connect-timeout 10 --max-time 30 -H @- \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${BUILD_AUTH}" \
+            <<< "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" | jq -er .value)
+          echo "::add-mask::${oidc}"
+
+          # The answer holds the token. The file is removed however the step ends, and
+          # nothing of it but its "error" is ever printed.
+          answer=$(mktemp)
+          trap 'rm -f "${answer}"' EXIT
+
+          # A 5xx and an answer that did not arrive whole mean "ask again"; every other
+          # refusal is final.
+          for attempt in 1 2 3 4 5; do
+            status=$(curl -sS --connect-timeout 10 --max-time 30 -o "${answer}" -w '%{http_code}' \
+              -X POST "${BUILD_AUTH}/repo-token" -H @- --data '' \
+              <<< "Authorization: Bearer ${oidc}") || status=000
+            if [[ "${status}" == 000 ]]; then
+              # What did arrive can be a part of the token.
+              : > "${answer}"
+            fi
+            if [[ "${status}" != 000 && "${status}" != 5* ]]; then
+              break
+            fi
+            echo "No repository token yet (${status}), attempt ${attempt} of 5"
+            if (( attempt < 5 )); then
+              sleep 10
+            fi
+          done
+          if [[ "${status}" != 200 ]]; then
+            error=$(jq -r '.error? // empty' "${answer}" 2>/dev/null || true)
+            echo "::error::No repository token (${status}): ${error}"
+            exit 1
+          fi
+
+          # Masked first, an output after that
+          token=$(jq -er .token "${answer}")
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "${GITHUB_OUTPUT}"
+
       - name: Build artifacts via Docker
         uses: ./actions/.github/actions/docker-build-artifacts
         with:
@@ -208,7 +280,8 @@ jobs:
           BUILD_LOG_FILENAME: "artifacts-${GITHUB_RUN_ID}-${GITHUB_SHA}.log"
         env:
           REPO_USERNAME: ${{ secrets.REPO_USERNAME }}
-          REPO_PASSWORD: ${{ secrets.REPO_PASSWORD }}
+          # The temporary token when the step above asked for one
+          REPO_PASSWORD: ${{ steps.repo_token.outputs.token || secrets.REPO_PASSWORD }}
           DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
 
       - name: Upload build logs
