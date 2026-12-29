@@ -65,7 +65,7 @@ on:
         required: false
         type: boolean
         default: false
-        description: Read the package repository with a temporary token from the build service, in place of the REPO_PASSWORD secret (needs id-token write)
+        description: Read the package repository with a temporary token from the build service, in place of the REPO_PASSWORD secret (needs id-token write; a pull request from a fork asks without it)
       DOCKER_REGISTRY:
         required: false
         type: string
@@ -202,12 +202,53 @@ jobs:
           password: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
 
       # The token the build reads the package repository with, in place of the REPO_PASSWORD secret.
-      # The job shows its OIDC token to the build service and gets a token that works for a few
-      # hours. It is asked for in this job, the one that uses it, and masked before any later step
+      # The build service gives it, for a few hours, to a job that proves which run it belongs to.
+      # A job that has an OIDC token shows that. GitHub gives none to a pull request from a fork:
+      # such a job makes up a key, puts an artifact named after the digest of the key into its
+      # run, and sends the key. Only a job of a run can put an artifact into it, and the name
+      # does not give the key away.
+      # The token is asked for in this job, the one that uses it, and masked before any later step
       # is given it: so it is never in a log, the debug log included. A token that came from
       # another job would be a job output, which GitHub does not pass on once it is masked.
-      # No token is passed as an argument of a command either: the arguments of a process can be
-      # read by other processes on the runner.
+      # No token and no key is passed as an argument of a command either: the arguments of a
+      # process can be read by other processes on the runner.
+      - name: Make up the key of a job without an OIDC token
+        id: repo_proof
+        if: ${{ inputs.REPO_TEMPORARY_TOKEN }}
+        shell: bash
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "The job has an OIDC token and needs no key"
+            exit 0
+          fi
+          if [[ -z "${PULL_REQUEST}" ]]; then
+            echo "::error::GitHub OIDC token unavailable: the job needs permissions: id-token: write"
+            exit 1
+          fi
+          for tool in openssl sha256sum; do
+            if ! command -v "${tool}" > /dev/null; then
+              echo "::error::The token for the package repository needs ${tool} on the runner"
+              exit 1
+            fi
+          done
+
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::${key}"
+          printf '%s' "${key}" > "${RUNNER_TEMP}/repo-auth-key"
+          echo proof > "${RUNNER_TEMP}/repo-auth-proof"
+          echo "artifact=repo-auth-$(printf '%s' "${key}" | sha256sum | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"
+
+      - name: Put the artifact of the key into the run
+        if: ${{ steps.repo_proof.outputs.artifact != '' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.repo_proof.outputs.artifact }}
+          path: ${{ runner.temp }}/repo-auth-proof
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Get a token for the package repository
         id: repo_token
         if: ${{ inputs.REPO_TEMPORARY_TOKEN }}
@@ -215,6 +256,9 @@ jobs:
         shell: bash
         env:
           BUILD_AUTH: ${{ env.R2_BUILD_AUTH_URL }}
+          # The name of the artifact when the job proves itself with a key, empty otherwise
+          PROOF: ${{ steps.repo_proof.outputs.artifact }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           for tool in curl jq; do
             if ! command -v "${tool}" > /dev/null; then
@@ -222,28 +266,43 @@ jobs:
               exit 1
             fi
           done
-          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-            echo "::error::GitHub OIDC token unavailable: the job needs permissions: id-token: write, and a pull request from a fork gets none"
-            exit 1
+
+          # The answer holds the token. It and the key are removed however the step ends,
+          # and nothing of the answer but its "error" is ever printed.
+          key_file="${RUNNER_TEMP}/repo-auth-key"
+          answer=$(mktemp)
+          trap 'rm -f "${answer}" "${key_file}"' EXIT
+
+          if [[ -z "${PROOF}" ]]; then
+            # A token reaches curl on its standard input (-H @-), not among its arguments
+            oidc=$(curl -fsS --connect-timeout 10 --max-time 30 -H @- \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${BUILD_AUTH}" \
+              <<< "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" | jq -er .value)
+            echo "::add-mask::${oidc}"
           fi
 
-          # A token reaches curl on its standard input (-H @-), not among its arguments
-          oidc=$(curl -fsS --connect-timeout 10 --max-time 30 -H @- \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${BUILD_AUTH}" \
-            <<< "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" | jq -er .value)
-          echo "::add-mask::${oidc}"
-
-          # The answer holds the token. The file is removed however the step ends, and
-          # nothing of it but its "error" is ever printed.
-          answer=$(mktemp)
-          trap 'rm -f "${answer}"' EXIT
+          # Asks the build service once and prints the status of its answer. The key goes in
+          # the body of the request and the OIDC token in a header, both on the standard input
+          # of curl.
+          ask() {
+            if [[ -n "${PROOF}" ]]; then
+              jq -n --rawfile key "${key_file}" --argjson run "${GITHUB_RUN_ID}" \
+                  --argjson attempt "${GITHUB_RUN_ATTEMPT}" --argjson pr "${PULL_REQUEST}" \
+                  '{run_id: $run, run_attempt: $attempt, pr: $pr, key: $key}' |
+                curl -sS --connect-timeout 10 --max-time 45 -o "${answer}" -w '%{http_code}' \
+                  -X POST "${BUILD_AUTH}/repo-token" -H 'content-type: application/json' --data @-
+            else
+              curl -sS --connect-timeout 10 --max-time 30 -o "${answer}" -w '%{http_code}' \
+                -X POST "${BUILD_AUTH}/repo-token" -H @- --data '' \
+                <<< "Authorization: Bearer ${oidc}"
+            fi
+          }
 
           # A 5xx and an answer that did not arrive whole mean "ask again"; every other
-          # refusal is final.
+          # refusal is final. The build service answers 503 as long as GitHub does not list
+          # the artifact of the key.
           for attempt in 1 2 3 4 5; do
-            status=$(curl -sS --connect-timeout 10 --max-time 30 -o "${answer}" -w '%{http_code}' \
-              -X POST "${BUILD_AUTH}/repo-token" -H @- --data '' \
-              <<< "Authorization: Bearer ${oidc}") || status=000
+            status=$(ask) || status=000
             if [[ "${status}" == 000 ]]; then
               # What did arrive can be a part of the token.
               : > "${answer}"
@@ -267,6 +326,13 @@ jobs:
           echo "::add-mask::${token}"
           echo "token=${token}" >> "${GITHUB_OUTPUT}"
 
+          # The token of a job that showed its OIDC token may stay within the reach of the code
+          # that is built. The one of a pull request from a fork may not: this output stays
+          # empty for it.
+          if [[ -z "${PROOF}" ]]; then
+            echo "keep_access=true" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Build artifacts via Docker
         uses: ./actions/.github/actions/docker-build-artifacts
         with:
@@ -278,6 +344,8 @@ jobs:
           ARTIFACTS_PATTERN: ${{ inputs.ARTIFACTS_PATTERN }}
           ARTIFACTS_DIR: ${{ inputs.ARTIFACTS_DIR }}
           BUILD_LOG_FILENAME: "artifacts-${GITHUB_RUN_ID}-${GITHUB_SHA}.log"
+          # "true" for every build but the one of a pull request from a fork that got its token above
+          KEEP_REPO_ACCESS: ${{ !inputs.REPO_TEMPORARY_TOKEN || steps.repo_token.outputs.keep_access == 'true' }}
         env:
           REPO_USERNAME: ${{ secrets.REPO_USERNAME }}
           # The temporary token when the step above asked for one

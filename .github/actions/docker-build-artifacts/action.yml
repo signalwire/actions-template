@@ -29,6 +29,10 @@ inputs:
     required: false
     default: "build.log"
     description: Build log filename
+  KEEP_REPO_ACCESS:
+    required: false
+    default: ""
+    description: Passed to the Dockerfile as the build argument KEEP_REPO_ACCESS. "true" says the code that is built may be left with the access to the package repository, anything else that it may not
 
 runs:
   using: "composite"
@@ -60,6 +64,7 @@ runs:
         BUILD_ARGS=(
           --build-arg BUILD_NUMBER="${GITHUB_RUN_ID}"
           --build-arg GIT_SHA="$(echo ${GITHUB_SHA} | cut -c1-10)"
+          --build-arg KEEP_REPO_ACCESS="${{ inputs.KEEP_REPO_ACCESS }}"
           --build-arg MAINTAINER="${{ inputs.MAINTAINER }}"
           --build-arg REPO_DOMAIN="${{ inputs.REPO_DOMAIN }}"
           --build-arg REPO_USERNAME="${{ env.REPO_USERNAME }}"
